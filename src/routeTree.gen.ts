@@ -10,33 +10,79 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ConductorRouteImport } from './routes/conductor'
+import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as SearchRouteImport } from './routes/search'
+import { Route as BusBusIdRouteImport } from './routes/bus.$busId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConductorRoute = ConductorRouteImport.update({
+  id: '/conductor',
+  path: '/conductor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HowItWorksRoute = HowItWorksRouteImport.update({
+  id: '/how-it-works',
+  path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BusBusIdRoute = BusBusIdRouteImport.update({
+  id: '/bus/$busId',
+  path: '/bus/$busId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/conductor': typeof ConductorRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/search': typeof SearchRoute
+  '/bus/$busId': typeof BusBusIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/conductor': typeof ConductorRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/search': typeof SearchRoute
+  '/bus/$busId': typeof BusBusIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/conductor': typeof ConductorRoute
+  '/how-it-works': typeof HowItWorksRoute
+  '/search': typeof SearchRoute
+  '/bus/$busId': typeof BusBusIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/conductor' | '/how-it-works' | '/search' | '/bus/$busId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/conductor' | '/how-it-works' | '/search' | '/bus/$busId'
+  id:
+    | '__root__'
+    | '/'
+    | '/conductor'
+    | '/how-it-works'
+    | '/search'
+    | '/bus/$busId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ConductorRoute: typeof ConductorRoute
+  HowItWorksRoute: typeof HowItWorksRoute
+  SearchRoute: typeof SearchRoute
+  BusBusIdRoute: typeof BusBusIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +94,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/conductor': {
+      id: '/conductor'
+      path: '/conductor'
+      fullPath: '/conductor'
+      preLoaderRoute: typeof ConductorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how-it-works': {
+      id: '/how-it-works'
+      path: '/how-it-works'
+      fullPath: '/how-it-works'
+      preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bus/$busId': {
+      id: '/bus/$busId'
+      path: '/bus/$busId'
+      fullPath: '/bus/$busId'
+      preLoaderRoute: typeof BusBusIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ConductorRoute: ConductorRoute,
+  HowItWorksRoute: HowItWorksRoute,
+  SearchRoute: SearchRoute,
+  BusBusIdRoute: BusBusIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
