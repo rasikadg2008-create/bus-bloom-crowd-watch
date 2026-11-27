@@ -6,25 +6,30 @@ export interface Bus {
   number: string;
   route: string;
   stops: string[];
-  capacity: number | null;
-  occupied: number | null;
+  seatCapacity: number | null;
+  occupiedSeats: number | null;
+  standing: number | null;
+  standingArea: number | null; // m², null when unknown
   lastUpdated: number | null;
 }
 
-const KEY = "crowdflow-demo-buses-v1";
-const SEED_OFFSETS: Record<string, number | null> = { b21a: 3, b45: 6, b7c: 95 }; // minutes ago
+export interface BusUpdate { seatCapacity: number; occupiedSeats: number; standing: number; standingArea: number | null }
+
+const KEY = "crowdflow-demo-buses-v2";
+const SEED_OFFSETS: Record<string, number | null> = { b21a: 3, b45: 2, b9x: 8, b7c: 95 }; // minutes ago
 
 const SEED: Bus[] = [
-  { id: "b21a", number: "21A", route: "Central Station → Tech Park", stops: ["Central Station", "City Mall", "University Gate", "Tech Park"], capacity: 50, occupied: 14, lastUpdated: null },
-  { id: "b45", number: "45", route: "Old Town → Airport Road", stops: ["Old Town", "Market Square", "Ring Road", "Airport Road"], capacity: 45, occupied: 39, lastUpdated: null },
-  { id: "b7c", number: "7C", route: "Lakeside → College Campus", stops: ["Lakeside", "Hospital Junction", "Library", "College Campus"], capacity: 40, occupied: 22, lastUpdated: null },
+  { id: "b21a", number: "21A", route: "Central Station → Tech Park", stops: ["Central Station", "City Mall", "University Gate", "Tech Park"], seatCapacity: 40, occupiedSeats: 22, standing: 0, standingArea: 8, lastUpdated: null },
+  { id: "b45", number: "45", route: "Old Town → Airport Road", stops: ["Old Town", "Market Square", "Ring Road", "Airport Road"], seatCapacity: 28, occupiedSeats: 24, standing: 18, standingArea: 6, lastUpdated: null },
+  { id: "b9x", number: "9X", route: "Harbour → Stadium", stops: ["Harbour", "Fish Market", "Civic Centre", "Stadium"], seatCapacity: 32, occupiedSeats: 32, standing: 6, standingArea: null, lastUpdated: null },
+  { id: "b7c", number: "7C", route: "Lakeside → College Campus", stops: ["Lakeside", "Hospital Junction", "Library", "College Campus"], seatCapacity: 40, occupiedSeats: 22, standing: 4, standingArea: 7, lastUpdated: null },
 ];
 
 interface Ctx {
   buses: Bus[];
   now: number;
   ready: boolean;
-  update: (id: string, capacity: number, occupied: number) => void;
+  update: (id: string, u: BusUpdate) => void;
   reset: () => void;
   crowd: (b: Bus) => CrowdResult;
 }
@@ -65,13 +70,16 @@ export function BusProvider({ children }: { children: ReactNode }) {
 
   const value: Ctx = {
     buses, now, ready,
-    update: (id, capacity, occupied) => {
+    update: (id, u) => {
       const t = Date.now();
       setNow(t);
-      persist(buses.map((b) => (b.id === id ? { ...b, capacity, occupied, lastUpdated: t } : b)));
+      persist(buses.map((b) => (b.id === id ? { ...b, ...u, lastUpdated: t } : b)));
     },
     reset: () => { const s = seeded(); setNow(Date.now()); persist(s); },
-    crowd: (b) => (ready ? computeCrowd(b.capacity ?? "", b.occupied ?? "", b.lastUpdated, now) : { level: "UNKNOWN", occupancy: null, available: null, valid: false }),
+    crowd: (b) =>
+      ready
+        ? computeCrowd({ seatCapacity: b.seatCapacity ?? "", occupiedSeats: b.occupiedSeats ?? "", standing: b.standing ?? "", standingArea: b.standingArea ?? "" }, b.lastUpdated, now)
+        : computeCrowd({ seatCapacity: "", occupiedSeats: "", standing: "" }),
   };
   return <BusCtx.Provider value={value}>{children}</BusCtx.Provider>;
 }

@@ -1,22 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Minus, Plus, Send, RotateCcw } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Minus, Plus, RotateCcw, ArrowUpRight } from "lucide-react";
 import { useBuses } from "@/lib/bus-store";
-import { computeCrowd } from "@/lib/crowd";
-import { CrowdBadge, CrowdMeter } from "@/components/CrowdIndicator";
-import { BusCard } from "@/components/BusCard";
+import { computeCrowd, LEVEL_META } from "@/lib/crowd";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/conductor")({
   head: () => ({ meta: [
-    { title: "Conductor Dashboard — CrowdFlow" },
-    { name: "description", content: "Demo control panel for conductors to update bus occupancy." },
-    { property: "og:title", content: "Conductor Dashboard — CrowdFlow" },
-    { property: "og:description", content: "Update bus capacity and occupied seats." },
+    { title: "Conductor console — CrowdFlow" },
+    { name: "description", content: "Report seats and standing passengers for your bus." },
+    { property: "og:title", content: "Conductor console — CrowdFlow" },
+    { property: "og:description", content: "Report seats and standing passengers." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: Conductor,
 });
@@ -27,64 +24,112 @@ function Conductor() {
   const bus = buses.find((b) => b.id === id);
   const [cap, setCap] = useState("");
   const [occ, setOcc] = useState("");
+  const [stand, setStand] = useState("");
+  const [area, setArea] = useState("");
+  const [areaKnown, setAreaKnown] = useState(true);
 
-  useEffect(() => { if (bus) { setCap(String(bus.capacity ?? "")); setOcc(String(bus.occupied ?? "")); } }, [id, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!bus) return;
+    setCap(String(bus.seatCapacity ?? "")); setOcc(String(bus.occupiedSeats ?? "")); setStand(String(bus.standing ?? ""));
+    setArea(bus.standingArea ? String(bus.standingArea) : ""); setAreaKnown(bus.standingArea != null);
+  }, [id, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const preview = computeCrowd(cap, occ, Date.now());
-  const step = (d: number) => { const c = Number(cap) || 0; setOcc(String(Math.min(c, Math.max(0, (Number(occ) || 0) + d)))); };
+  const p = computeCrowd({ seatCapacity: cap, occupiedSeats: occ, standing: stand, standingArea: areaKnown ? area : "" }, Date.now());
+  const areaMissing = areaKnown && area.trim() === "";
+  const canSubmit = p.valid && !areaMissing;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!preview.valid || !bus) { toast.error(preview.error ?? "Invalid input"); return; }
-    update(bus.id, Number(cap), Number(occ));
-    toast.success(`Bus ${bus.number} updated · ${preview.available} seats free`);
+    if (!bus || !canSubmit) { toast.error(areaMissing ? "Enter the standing area or mark it unknown." : p.error ?? "Check the numbers"); return; }
+    update(bus.id, { seatCapacity: Number(cap), occupiedSeats: Number(occ), standing: Number(stand), standingArea: areaKnown ? Number(area) : null });
+    toast.success(`Bus ${bus.number} updated`);
   };
 
   return (
-    <div className="py-10">
-      <span className="rounded-full glass px-3 py-1 text-xs text-muted-foreground">Demo control panel</span>
-      <h1 className="mt-4 text-3xl font-extrabold sm:text-5xl">Conductor <span className="text-gradient">dashboard</span></h1>
-      <div className="mt-8 grid gap-6 lg:grid-cols-5">
-        <form onSubmit={submit} className="glass rounded-3xl p-6 lg:col-span-3 space-y-5">
+    <div className="min-h-[calc(100vh-4rem)] bg-ink text-ink-foreground">
+      <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Label>Select bus</Label>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              {buses.map((b) => (
-                <button type="button" key={b.id} onClick={() => setId(b.id)} className={cn("rounded-2xl border p-3 text-left transition-colors", id === b.id ? "border-primary bg-secondary" : "border-border hover:border-primary/50")}>
-                  <div className="font-display text-xl font-bold">{b.number}</div>
-                  <div className="truncate text-xs text-muted-foreground">{b.route}</div>
-                </button>
-              ))}
-            </div>
+            <p className="eyebrow text-signal">Conductor console</p>
+            <h1 className="mt-2 text-4xl font-bold sm:text-5xl">Report your bus</h1>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div><Label htmlFor="cap">Total capacity</Label><Input id="cap" type="number" min={1} value={cap} onChange={(e) => setCap(e.target.value)} className="mt-2 h-12 rounded-2xl" /></div>
-            <div>
-              <Label htmlFor="occ">Occupied seats</Label>
-              <div className="mt-2 flex gap-2">
-                <Button type="button" variant="secondary" className="h-12 rounded-2xl" onClick={() => step(-1)} aria-label="Decrease"><Minus /></Button>
-                <Input id="occ" type="number" min={0} value={occ} onChange={(e) => setOcc(e.target.value)} className="h-12 rounded-2xl text-center" />
-                <Button type="button" variant="secondary" className="h-12 rounded-2xl" onClick={() => step(1)} aria-label="Increase"><Plus /></Button>
-              </div>
-            </div>
-          </div>
-          <div className="rounded-2xl bg-secondary p-4 space-y-3">
-            <div className="flex items-center justify-between"><span className="text-sm text-muted-foreground">Live preview</span><CrowdBadge level={preview.level} /></div>
-            <CrowdMeter level={preview.level} occupancy={preview.occupancy} />
-            <div className="text-sm">Available seats: <b>{preview.available ?? "—"}</b></div>
-            {preview.error && <p className="text-sm text-destructive">{preview.error}</p>}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Button type="submit" size="lg" disabled={!preview.valid} className="rounded-full bg-gradient-brand px-7"><Send />Submit crowd info</Button>
-            <Button type="button" variant="outline" className="rounded-full bg-transparent" onClick={() => { reset(); toast("Demo data reset"); }}><RotateCcw />Reset demo</Button>
-          </div>
-        </form>
-        <div className="lg:col-span-2 space-y-3">
-          <p className="text-sm text-muted-foreground">Passenger view (updates instantly):</p>
-          {bus && <BusCard bus={bus} />}
-          <Link to="/bus/$busId" params={{ busId: id }} className="block text-sm font-semibold text-primary">Open passenger dashboard →</Link>
+          <button type="button" onClick={() => { reset(); toast("Sample data restored"); }} className="flex items-center gap-2 rounded-full border border-ink-line px-4 py-2 text-sm text-ink-muted hover:text-ink-foreground"><RotateCcw className="size-4" />Reset sample data</button>
         </div>
+
+        <div role="tablist" className="mt-8 flex gap-2 overflow-x-auto pb-1">
+          {buses.map((b) => (
+            <button role="tab" aria-selected={id === b.id} type="button" key={b.id} onClick={() => setId(b.id)} className={cn("shrink-0 rounded-xl border px-4 py-2.5 text-left transition-colors", id === b.id ? "border-signal bg-ink-line" : "border-ink-line hover:border-ink-muted")}>
+              <span className="font-display text-lg font-bold text-signal">{b.number}</span>
+              <span className="ml-2 text-xs text-ink-muted">{b.route.split(" → ")[1]}</span>
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={submit} className="mt-8 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+          <div className="divide-y divide-ink-line border-y border-ink-line">
+            <Field label="Seating capacity" hint="Total seats on this bus" value={cap} onChange={setCap} />
+            <Field label="Occupied seats" hint="Passengers sitting" value={occ} onChange={setOcc} max={Number(cap) || undefined} />
+            <Field label="Standing passengers" hint="Passengers standing in the aisle" value={stand} onChange={setStand} />
+            <div className="py-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div><p className="font-medium">Standing area</p><p className="text-sm text-ink-muted">Floor space for standing, in m²</p></div>
+                <div className="flex rounded-full border border-ink-line p-1 text-sm">
+                  {[true, false].map((k) => (
+                    <button type="button" key={String(k)} onClick={() => setAreaKnown(k)} className={cn("rounded-full px-3 py-1", areaKnown === k ? "bg-ink-foreground text-ink" : "text-ink-muted")}>{k ? "Known" : "Unknown"}</button>
+                  ))}
+                </div>
+              </div>
+              {areaKnown && (
+                <div className="mt-4 flex items-center gap-3">
+                  <input aria-label="Standing area in square metres" inputMode="decimal" type="number" step="0.1" min={0.1} value={area} onChange={(e) => setArea(e.target.value)} className="tnum h-14 w-36 rounded-xl border border-ink-line bg-transparent px-4 text-2xl outline-none focus:border-signal" />
+                  <span className="text-ink-muted">m²</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <aside className="lg:sticky lg:top-24 lg:self-start">
+            <p className="eyebrow text-ink-muted">What passengers will see</p>
+            <dl className="mt-4 divide-y divide-ink-line border-y border-ink-line">
+              <Row k="Seats available" v={p.availableSeats} />
+              <Row k="Standing passengers" v={p.standing} />
+              <Row k="Standing crowd" v={<Lvl l={p.standingLevel} />} sub={p.valid ? (p.standingBasis === "density" ? `${p.density} people / m²` : "Estimate · area unknown") : undefined} />
+              <Row k="Total passengers" v={p.totalPassengers} />
+              <Row k="Overall load" v={<Lvl l={p.overallLevel} />} />
+            </dl>
+            {(p.error || areaMissing) && <p className="mt-4 text-sm text-high">{p.error ?? "Enter the standing area or mark it unknown."}</p>}
+            <button type="submit" disabled={!canSubmit} className="mt-6 h-14 w-full rounded-xl bg-signal font-semibold text-ink transition-opacity hover:opacity-90 disabled:opacity-40">Send update</button>
+            <Link to="/bus/$busId" params={{ busId: id }} className="mt-4 flex items-center justify-center gap-1 text-sm text-ink-muted hover:text-ink-foreground">Open passenger view <ArrowUpRight className="size-4" /></Link>
+          </aside>
+        </form>
       </div>
     </div>
   );
+}
+
+function Field({ label, hint, value, onChange, max }: { label: string; hint: string; value: string; onChange: (v: string) => void; max?: number | undefined }) {
+  const step = (d: number) => { let n = Math.max(0, (Number(value) || 0) + d); if (max != null) n = Math.min(max, n); onChange(String(n)); };
+  return (
+    <div className="flex flex-col gap-3 py-6 sm:flex-row sm:items-center sm:justify-between">
+      <div><p className="font-medium">{label}</p><p className="text-sm text-ink-muted">{hint}</p></div>
+      <div className="flex items-center gap-2">
+        <button type="button" aria-label={`Decrease ${label}`} onClick={() => step(-1)} className="grid size-12 place-items-center rounded-xl border border-ink-line hover:border-signal"><Minus className="size-5" /></button>
+        <input aria-label={label} type="number" inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value)} className="tnum h-12 w-24 rounded-xl border border-ink-line bg-transparent text-center text-2xl outline-none focus:border-signal" />
+        <button type="button" aria-label={`Increase ${label}`} onClick={() => step(1)} className="grid size-12 place-items-center rounded-xl border border-ink-line hover:border-signal"><Plus className="size-5" /></button>
+      </div>
+    </div>
+  );
+}
+
+function Row({ k, v, sub }: { k: string; v: React.ReactNode; sub?: string | undefined }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-3.5">
+      <dt className="text-sm text-ink-muted">{k}{sub && <span className="block text-xs">{sub}</span>}</dt>
+      <dd className="tnum text-xl">{v ?? "—"}</dd>
+    </div>
+  );
+}
+
+function Lvl({ l }: { l: keyof typeof LEVEL_META }) {
+  return <span className={cn(LEVEL_META[l].cls, "font-sans text-base font-semibold text-lvl")}>{LEVEL_META[l].label}</span>;
 }

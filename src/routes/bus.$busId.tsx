@@ -1,15 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Users, Gauge, Clock, Armchair, MapPin } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useBuses, timeAgo } from "@/lib/bus-store";
-import { CrowdBadge, CrowdRing, CrowdMeter } from "@/components/CrowdIndicator";
-import { LEVEL_META } from "@/lib/crowd";
+import { LevelPill, LevelScale } from "@/components/CrowdIndicator";
+import { RouteSign } from "@/components/BusRow";
+import { LEVEL_META, THRESHOLDS } from "@/lib/crowd";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/bus/$busId")({
   head: () => ({ meta: [
-    { title: "Bus Crowd Dashboard — CrowdFlow" },
-    { name: "description", content: "Live demo crowd status, seats and occupancy for this bus." },
-    { property: "og:title", content: "Bus Crowd Dashboard — CrowdFlow" },
-    { property: "og:description", content: "Crowd status, seats available and occupancy." },
+    { title: "Bus crowd status — CrowdFlow" },
+    { name: "description", content: "Free seats, standing passengers, standing crowd and overall load for this bus." },
+    { property: "og:title", content: "Bus crowd status — CrowdFlow" },
+    { property: "og:description", content: "Seats and standing crowd, shown separately." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: BusPage,
 });
@@ -19,58 +23,80 @@ function BusPage() {
   const { buses, crowd, now, ready } = useBuses();
   const bus = buses.find((b) => b.id === busId);
   if (!bus) return (
-    <div className="py-20 text-center"><h1 className="text-3xl font-bold">Bus not found</h1>
-      <Link to="/search" className="mt-4 inline-block text-primary">← Back to search</Link></div>
+    <div className="mx-auto max-w-6xl px-5 py-24 text-center"><h1 className="text-4xl font-bold">Bus not found</h1>
+      <Link to="/search" className="mt-4 inline-block text-primary">Back to search</Link></div>
   );
   const c = crowd(bus);
-  const unknown = c.level === "UNKNOWN";
-  const stats = [
-    { icon: Armchair, label: "Seats available", value: unknown ? "Unknown" : `${c.available}` },
-    { icon: Gauge, label: "Estimated occupancy", value: unknown ? "Unknown" : `${c.occupancy}%` },
-    { icon: Users, label: "Capacity", value: bus.capacity ?? "—" },
-    { icon: Clock, label: "Last updated", value: ready ? timeAgo(bus.lastUpdated, now) : "…" },
-  ];
+  const unknown = c.overallLevel === "UNKNOWN";
+  const dash = (v: number | null) => (unknown || v == null ? "—" : String(v));
+
   return (
-    <div className="py-10">
-      <Link to="/search" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Back to search</Link>
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="glass rounded-3xl p-6 lg:col-span-2 animate-fade-up">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-widest text-muted-foreground">Bus number</p>
-              <h1 className="font-display text-5xl font-extrabold">{bus.number}</h1>
-              <p className="mt-1 text-muted-foreground">{bus.route}</p>
-            </div>
-            <CrowdBadge level={c.level} className="text-sm" />
+    <div className="mx-auto max-w-6xl px-5 py-10 sm:py-14">
+      <Link to="/search" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All buses</Link>
+
+      <div className="mt-8 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex items-center gap-5">
+          <RouteSign number={bus.number} size="lg" />
+          <div>
+            <h1 className="text-3xl font-bold sm:text-4xl">{bus.route}</h1>
+            <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+              <span className={cn("size-1.5 rounded-full", unknown ? "bg-unknown" : "bg-low animate-blink")} />
+              Data updated {ready ? timeAgo(bus.lastUpdated, now) : "…"}
+            </p>
           </div>
-          <div className="mt-6 flex flex-col items-center gap-8 sm:flex-row">
-            <CrowdRing level={c.level} occupancy={c.occupancy} />
-            <div className="grid w-full grid-cols-2 gap-3">
-              {stats.map((s) => (
-                <div key={s.label} className="rounded-2xl bg-secondary p-4">
-                  <s.icon className="size-5 text-primary" />
-                  <div className="mt-2 font-display text-2xl font-bold">{s.value}</div>
-                  <div className="text-xs text-muted-foreground">{s.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="mt-6"><CrowdMeter level={c.level} occupancy={c.occupancy} /></div>
-          {unknown && <p className="mt-4 rounded-2xl bg-secondary p-3 text-sm text-muted-foreground">No recent conductor update (older than 30 min or missing), so the crowd level is shown as Unknown instead of a guess.</p>}
-        </div>
-        <div className="glass rounded-3xl p-6 animate-fade-up">
-          <h2 className="font-semibold">Route stops</h2>
-          <ol className="mt-4 space-y-4">
-            {bus.stops.map((s) => (<li key={s} className="flex items-center gap-3"><MapPin className="size-4 text-accent" />{s}</li>))}
-          </ol>
-          <div className={`${LEVEL_META[c.level].cls} mt-6 rounded-2xl border border-lvl bg-lvl-soft p-4`}>
-            <p className="font-semibold text-lvl">{LEVEL_META[c.level].label}</p>
-            <p className="text-sm text-muted-foreground">{LEVEL_META[c.level].hint}</p>
-          </div>
-          <p className="mt-4 text-xs text-muted-foreground">Demo data. No GPS location shown.</p>
-          <Link to="/conductor" className="mt-4 inline-block text-sm font-semibold text-primary">Update as conductor →</Link>
         </div>
       </div>
+
+      {/* Overall verdict */}
+      <section className={cn(LEVEL_META[c.overallLevel].cls, "mt-10 rounded-3xl bg-ink p-7 text-ink-foreground sm:p-10")}>
+        <p className="eyebrow text-ink-muted">Overall bus load</p>
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-2">
+          <span className="font-display text-6xl font-bold text-lvl sm:text-7xl">{LEVEL_META[c.overallLevel].label}</span>
+          <span className="tnum text-lg text-ink-muted">{unknown ? "No recent update" : `${c.totalPassengers} passengers on board`}</span>
+        </div>
+        <LevelScale level={c.overallLevel} className="mt-6 max-w-md" />
+        {unknown && <p className="mt-5 max-w-lg text-sm text-ink-muted">No conductor update in the last {THRESHOLDS.staleAfterMs / 60000} minutes, so we show Unknown rather than guess.</p>}
+      </section>
+
+      {/* Four separate measurements */}
+      <section className="mt-10 grid border-y border-border sm:grid-cols-2 lg:grid-cols-4 lg:divide-x divide-border">
+        <Metric n="1" label="Seats available" value={dash(c.availableSeats)} note={unknown ? "Unknown" : `of ${bus.seatCapacity} seats`} />
+        <Metric n="2" label="Standing passengers" value={dash(c.standing)} note={unknown ? "Unknown" : "people in the aisle"} />
+        <div className="border-b border-border py-7 sm:px-6 lg:border-b-0">
+          <p className="eyebrow text-muted-foreground"><span className="text-primary">3</span> · Standing crowd</p>
+          <div className="mt-3"><LevelPill level={c.standingLevel} className="px-3 py-1.5 text-base" /></div>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {unknown ? "Unknown" : c.standingBasis === "density" ? <><span className="tnum text-foreground">{c.density}</span> people per m² of standing space</> : <>Estimate from head-count — standing area not known</>}
+          </p>
+        </div>
+        <Metric n="4" label="Total passengers" value={dash(c.totalPassengers)} note={unknown ? "Unknown" : "seated + standing"} />
+      </section>
+
+      {/* Route line */}
+      <section className="mt-14">
+        <p className="eyebrow text-muted-foreground">Route</p>
+        <ol className="mt-6 flex flex-col gap-0 sm:flex-row">
+          {bus.stops.map((s, i) => (
+            <li key={s} className="relative flex items-center gap-3 pb-6 sm:flex-1 sm:flex-col sm:items-start sm:pb-0">
+              <span className={cn("absolute bg-border", i < bus.stops.length - 1 ? "left-[5px] top-3 h-full w-0.5 sm:left-3 sm:top-[5px] sm:h-0.5 sm:w-full" : "hidden")} />
+              <span className="relative z-10 size-3 rounded-full border-2 border-primary bg-background" />
+              <span className="text-sm font-medium sm:mt-3">{s}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <p className="mt-14 text-xs text-muted-foreground">Sample data for demonstration. No GPS position is shown. <Link to="/conductor" className="font-medium text-primary">Open conductor console</Link></p>
+    </div>
+  );
+}
+
+function Metric({ n, label, value, note }: { n: string; label: string; value: string; note: string }) {
+  return (
+    <div className="border-b border-border py-7 sm:px-6 lg:border-b-0">
+      <p className="eyebrow text-muted-foreground"><span className="text-primary">{n}</span> · {label}</p>
+      <p className="tnum mt-2 text-5xl font-medium">{value}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{note}</p>
     </div>
   );
 }

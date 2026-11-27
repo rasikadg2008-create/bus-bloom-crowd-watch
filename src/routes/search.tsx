@@ -1,61 +1,68 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
-import { Search, SearchX } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { BusCard } from "@/components/BusCard";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import { Search } from "lucide-react";
+import { BusRow } from "@/components/BusRow";
 import { useBuses, searchBuses } from "@/lib/bus-store";
 import { cn } from "@/lib/utils";
 
+type Mode = "number" | "route";
 export const Route = createFileRoute("/search")({
+  validateSearch: (s: Record<string, unknown>): { q?: string; mode?: Mode } => ({
+    ...(typeof s["q"] === "string" && s["q"] ? { q: s["q"] } : {}),
+    ...(s["mode"] === "route" || s["mode"] === "number" ? { mode: s["mode"] } : {}),
+  }),
   head: () => ({ meta: [
-    { title: "Find Your Bus — CrowdFlow" },
-    { name: "description", content: "Search demo buses by number or route and see crowd levels." },
-    { property: "og:title", content: "Find Your Bus — CrowdFlow" },
-    { property: "og:description", content: "Search buses by number or route." },
+    { title: "Find a bus — CrowdFlow" },
+    { name: "description", content: "Search sample buses by number, route or stop and compare seats and standing crowd." },
+    { property: "og:title", content: "Find a bus — CrowdFlow" },
+    { property: "og:description", content: "Search buses by number, route or stop." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: SearchPage,
 });
 
 function SearchPage() {
   const { buses } = useBuses();
-  const [mode, setMode] = useState<"number" | "route">("number");
-  const [q, setQ] = useState("");
-  const [submitted, setSubmitted] = useState<{ q: string; mode: "number" | "route" } | null>(null);
-  const results = submitted ? searchBuses(buses, submitted.q, submitted.mode) : buses;
-
-  const onSubmit = (e: FormEvent) => { e.preventDefault(); setSubmitted({ q, mode }); };
+  const sp = Route.useSearch();
+  const navigate = useNavigate({ from: "/search" });
+  const [mode, setMode] = useState<Mode>(sp.mode ?? "number");
+  const [q, setQ] = useState(sp.q ?? "");
+  useEffect(() => { setQ(sp.q ?? ""); if (sp.mode) setMode(sp.mode); }, [sp.q, sp.mode]);
+  const active = sp.q?.trim() ?? "";
+  const results = active ? searchBuses(buses, active, sp.mode ?? "number") : buses;
+  const onSubmit = (e: FormEvent) => { e.preventDefault(); navigate({ search: q.trim() ? { q, mode } : {} }); };
 
   return (
-    <div className="py-12">
-      <h1 className="text-3xl font-extrabold sm:text-5xl">Find your <span className="text-gradient">bus</span></h1>
-      <p className="mt-3 text-muted-foreground">Try “21A”, “45”, or a stop like “Airport”.</p>
-      <form onSubmit={onSubmit} className="mt-8 glass rounded-3xl p-4 sm:p-5">
-        <div className="mb-4 inline-flex rounded-full bg-secondary p-1">
+    <div className="mx-auto max-w-6xl px-5 py-14 sm:py-20">
+      <p className="eyebrow text-primary">Find a bus</p>
+      <h1 className="mt-3 text-5xl font-bold sm:text-6xl">Where are you headed?</h1>
+      <form onSubmit={onSubmit} className="mt-10">
+        <div className="flex gap-6 border-b border-border">
           {(["number", "route"] as const).map((m) => (
-            <button type="button" key={m} onClick={() => setMode(m)} className={cn("rounded-full px-4 py-1.5 text-sm transition-colors", mode === m ? "bg-gradient-brand text-primary-foreground font-semibold" : "text-muted-foreground")}>
-              By {m === "number" ? "bus number" : "route"}
+            <button type="button" key={m} onClick={() => setMode(m)} className={cn("-mb-px border-b-2 pb-3 text-sm transition-colors", mode === m ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+              {m === "number" ? "Bus number" : "Route or stop"}
             </button>
           ))}
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={mode === "number" ? "Enter bus number e.g. 21A" : "Enter route or stop e.g. Tech Park"} className="h-12 rounded-2xl text-base" />
-          <Button type="submit" size="lg" className="h-12 rounded-2xl bg-gradient-brand px-8"><Search />Search</Button>
+        <div className="mt-6 flex items-center gap-3 border-b-2 border-foreground pb-3">
+          <Search className="size-6 text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" placeholder={mode === "number" ? "e.g. 21A" : "e.g. Airport Road"} className="min-w-0 flex-1 bg-transparent font-display text-2xl outline-none placeholder:text-muted-foreground/60 sm:text-3xl" />
+          <button className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-ink-foreground">Search</button>
         </div>
       </form>
 
-      <div className="mt-8 mb-4 text-sm text-muted-foreground">
-        {submitted && submitted.q.trim() ? `${results.length} result${results.length === 1 ? "" : "s"} for “${submitted.q}”` : "Showing all demo buses"}
-      </div>
+      <p className="mt-10 text-sm text-muted-foreground">
+        {active ? `${results.length} result${results.length === 1 ? "" : "s"} for “${active}”` : `All ${buses.length} sample buses`}
+      </p>
       {results.length === 0 ? (
-        <div className="glass rounded-3xl p-10 text-center animate-fade-up">
-          <SearchX className="mx-auto size-12 text-muted-foreground" />
-          <h2 className="mt-4 text-xl font-bold">Bus not found</h2>
-          <p className="mt-1 text-muted-foreground">No demo bus matches “{submitted?.q}”. Check the number or try another route.</p>
-          <Button variant="outline" className="mt-5 rounded-full bg-transparent" onClick={() => { setQ(""); setSubmitted(null); }}>Show all buses</Button>
+        <div className="mt-6 border-t border-foreground py-16 text-center animate-fade-up">
+          <h2 className="text-3xl font-bold">Bus not found</h2>
+          <p className="mt-2 text-muted-foreground">No sample bus matches “{active}”. Check the number or try a stop name.</p>
+          <button className="mt-6 text-sm font-semibold text-primary" onClick={() => navigate({ search: {} })}>Show all buses</button>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-3">{results.map((b) => <BusCard key={b.id} bus={b} />)}</div>
+        <div className="mt-4 border-t border-foreground">{results.map((b) => <BusRow key={b.id} bus={b} />)}</div>
       )}
     </div>
   );
