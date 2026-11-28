@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { computeCrowd, type BusType, type CrowdResult } from "./crowd";
+import { computeCrowd, type BusType, type CrowdResult, type CrowdLevel } from "./crowd";
 
 export interface Bus {
   id: string;
@@ -7,30 +7,27 @@ export interface Bus {
   route: string;
   stops: string[];
   type: BusType;
-  /** Conductor's approximate count of people who can stand. null = unknown. */
-  standingCapacity: number | null;
-  /** From the ticket machine: tickets issued and passengers who got down. */
-  boarded: number;
-  alighted: number;
+  /** Conductor's exact count of free seats. */
+  availableSeats: number | null;
+  /** Conductor's read of the standing crowd. null = unknown. */
+  standingLevel: CrowdLevel | null;
   lastUpdated: number | null;
 }
 
-const KEY = "crowdflow-demo-buses-v3";
+const KEY = "crowdflow-demo-buses-v4";
 const SEED_OFFSETS: Record<string, number> = { b21g: 2, b570: 4, b121a: 1, b47d: 95 };
 const SEED: Bus[] = [
-  { id: "b21g", number: "21G", route: "Broadway → Tambaram", stops: ["Broadway", "Central", "Guindy", "Tambaram"], type: "mtc", standingCapacity: 30, boarded: 120, alighted: 57, lastUpdated: null },
-  { id: "b570", number: "570", route: "CMBT → Kelambakkam", stops: ["CMBT", "Vadapalani", "Thiruvanmiyur", "Kelambakkam"], type: "deluxe", standingCapacity: 20, boarded: 64, alighted: 28, lastUpdated: null },
-  { id: "b121a", number: "121A", route: "CMBT → Manali", stops: ["CMBT", "Perambur", "Madhavaram", "Manali"], type: "mtc", standingCapacity: 30, boarded: 140, alighted: 59, lastUpdated: null },
-  { id: "b47d", number: "47D", route: "Anna Nagar → Besant Nagar", stops: ["Anna Nagar", "Egmore", "Mylapore", "Besant Nagar"], type: "deluxe", standingCapacity: 20, boarded: 30, alighted: 8, lastUpdated: null },
+  { id: "b21g", number: "21G", route: "Broadway → Tambaram", stops: ["Broadway", "Central", "Guindy", "Tambaram"], type: "mtc", availableSeats: 12, standingLevel: "MODERATE", lastUpdated: null },
+  { id: "b570", number: "570", route: "CMBT → Kelambakkam", stops: ["CMBT", "Vadapalani", "Thiruvanmiyur", "Kelambakkam"], type: "deluxe", availableSeats: 25, standingLevel: "LOW", lastUpdated: null },
+  { id: "b121a", number: "121A", route: "CMBT → Manali", stops: ["CMBT", "Perambur", "Madhavaram", "Manali"], type: "mtc", availableSeats: 5, standingLevel: "HIGH", lastUpdated: null },
+  { id: "b47d", number: "47D", route: "Anna Nagar → Besant Nagar", stops: ["Anna Nagar", "Egmore", "Mylapore", "Besant Nagar"], type: "deluxe", availableSeats: 30, standingLevel: "LOW", lastUpdated: null },
 ];
 
 interface Ctx {
   buses: Bus[];
   now: number;
   ready: boolean;
-  board: (id: string, n: number) => void;
-  alight: (id: string, n: number) => void;
-  setStandingCapacity: (id: string, v: number | null) => void;
+  update: (id: string, v: { availableSeats: number; standingLevel: CrowdLevel }) => void;
   reset: () => void;
   crowd: (b: Bus) => CrowdResult;
 }
@@ -55,26 +52,23 @@ export function BusProvider({ children }: { children: ReactNode }) {
     return () => { clearInterval(tick); window.removeEventListener("storage", onStorage); };
   }, []);
 
-  const patch = (id: string, fn: (b: Bus) => Partial<Bus>) => {
+  const update = (id: string, v: { availableSeats: number; standingLevel: CrowdLevel }) => {
     const t = Date.now();
     setNow(t);
     setBuses((prev) => {
-      const next = prev.map((b) => (b.id === id ? { ...b, ...fn(b), lastUpdated: t } : b));
+      const next = prev.map((b) => (b.id === id ? { ...b, ...v, lastUpdated: t } : b));
       try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
       return next;
     });
   };
 
+  const reset = () => { const s = seeded(); setNow(Date.now()); setBuses(s); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ } };
+
   const value: Ctx = {
-    buses, now, ready,
-    board: (id, n) => patch(id, (b) => ({ boarded: b.boarded + Math.max(0, n) })),
-    // Can't get down more people than are on board.
-    alight: (id, n) => patch(id, (b) => ({ alighted: Math.min(b.boarded, b.alighted + Math.max(0, n)) })),
-    setStandingCapacity: (id, v) => patch(id, () => ({ standingCapacity: v })),
-    reset: () => { const s = seeded(); setNow(Date.now()); setBuses(s); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ } },
+    buses, now, ready, update, reset,
     crowd: (b) => ready
-      ? computeCrowd({ busType: b.type, boarded: b.boarded, alighted: b.alighted, standingCapacity: b.standingCapacity ?? "" }, b.lastUpdated, now)
-      : computeCrowd({ busType: b.type, boarded: "", alighted: "" }),
+      ? computeCrowd({ busType: b.type, availableSeats: b.availableSeats ?? "", standingLevel: b.standingLevel ?? "" }, b.lastUpdated, now)
+      : computeCrowd({ busType: b.type, availableSeats: "", standingLevel: "" }),
   };
   return <BusCtx.Provider value={value}>{children}</BusCtx.Provider>;
 }

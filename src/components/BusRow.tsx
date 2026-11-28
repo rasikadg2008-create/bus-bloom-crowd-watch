@@ -18,23 +18,25 @@ export function useAgo() {
   return (ts: number | null) => { const m = minutesAgo(ts, now); return m == null ? t("noData") : m === 0 ? t("justNow") : `${m} ${t("minAgo")}`; };
 }
 
-/** Four separate boxes, side by side: seats, standing, standing crowd, total. */
+/** Three separate boxes, side by side: seats, standing crowd, overall load. */
 export function StatBoxes({ c, big = false }: { c: CrowdResult; big?: boolean }) {
   const { t } = useSettings();
   const unknown = c.overallLevel === "UNKNOWN";
-  const v = (n: number | null) => (unknown || n == null ? "—" : n);
   const box = cn("rounded-xl border border-border bg-background p-3", big && "p-4 sm:p-5");
   const num = cn("tnum font-semibold", big ? "text-4xl" : "text-2xl");
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <div className={box}><p className="text-xs text-muted-foreground">{t("stat.seats")}</p><p className={num}>{v(c.availableSeats)}</p><p className="text-xs text-muted-foreground">{t("of")} {c.seatCapacity} {t("seats")}</p></div>
-      <div className={box}><p className="text-xs text-muted-foreground">{t("stat.standing")}</p><p className={num}>{v(c.standing)}</p>{c.standingCapacity != null && <p className="text-xs text-muted-foreground">{t("of")} ~{c.standingCapacity}</p>}</div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className={box}><p className="text-xs text-muted-foreground">{t("stat.seats")}</p><p className={num}>{unknown ? "—" : c.availableSeats}</p><p className="text-xs text-muted-foreground">{t("of")} {c.seatCapacity} {t("seats")}</p></div>
       <div className={cn(box, LEVEL_META[c.standingLevel].cls)}>
         <p className="text-xs text-muted-foreground">{t("stat.crowd")}</p>
         <p className={cn("font-display font-bold text-lvl", big ? "text-3xl" : "text-xl")}>{t(`lvl.${c.standingLevel}`)}</p>
-        <p className="text-xs text-muted-foreground">{unknown ? "" : c.standingBasis === "capacity" ? `${c.standingFillPct}% ${t("roomUsed")}` : t("estimate")}</p>
+        <p className="text-xs text-muted-foreground">{unknown ? "" : t("conductorReport")}</p>
       </div>
-      <div className={box}><p className="text-xs text-muted-foreground">{t("stat.total")}</p><p className={num}>{v(c.totalPassengers)}</p></div>
+      <div className={cn(box, LEVEL_META[c.overallLevel].cls)}>
+        <p className="text-xs text-muted-foreground">{t("stat.overall")}</p>
+        <p className={cn("font-display font-bold text-lvl", big ? "text-3xl" : "text-xl")}>{t(`lvl.${c.overallLevel}`)}</p>
+        <p className="text-xs text-muted-foreground">{unknown ? "" : t("stat.updated")} {t("justNow")}</p>
+      </div>
     </div>
   );
 }
