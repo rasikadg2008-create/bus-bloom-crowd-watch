@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { BusProvider } from "../lib/bus-store";
+import { SettingsProvider } from "../lib/settings";
 import { Header, Footer } from "../components/SiteShell";
 import { Toaster } from "../components/ui/sonner";
 
@@ -128,12 +129,12 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <BusProvider>
+      <SettingsProvider><BusProvider>
         <Header />
         <main><Outlet /></main>
         <Footer />
         <Toaster />
-      </BusProvider>
+      </BusProvider></SettingsProvider>
     </QueryClientProvider>
   );
 }

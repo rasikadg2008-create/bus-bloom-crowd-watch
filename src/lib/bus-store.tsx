@@ -1,35 +1,36 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { computeCrowd, type CrowdResult } from "./crowd";
+import { computeCrowd, type BusType, type CrowdResult } from "./crowd";
 
 export interface Bus {
   id: string;
   number: string;
   route: string;
   stops: string[];
-  seatCapacity: number | null;
-  occupiedSeats: number | null;
-  standing: number | null;
-  standingArea: number | null; // m², null when unknown
+  type: BusType;
+  /** Conductor's approximate count of people who can stand. null = unknown. */
+  standingCapacity: number | null;
+  /** From the ticket machine: tickets issued and passengers who got down. */
+  boarded: number;
+  alighted: number;
   lastUpdated: number | null;
 }
 
-export interface BusUpdate { seatCapacity: number; occupiedSeats: number; standing: number; standingArea: number | null }
-
-const KEY = "crowdflow-demo-buses-v2";
-const SEED_OFFSETS: Record<string, number | null> = { b21a: 3, b45: 2, b9x: 8, b7c: 95 }; // minutes ago
-
+const KEY = "crowdflow-demo-buses-v3";
+const SEED_OFFSETS: Record<string, number> = { b21g: 2, b570: 4, b121a: 1, b47d: 95 };
 const SEED: Bus[] = [
-  { id: "b21a", number: "21A", route: "Central Station → Tech Park", stops: ["Central Station", "City Mall", "University Gate", "Tech Park"], seatCapacity: 40, occupiedSeats: 22, standing: 0, standingArea: 8, lastUpdated: null },
-  { id: "b45", number: "45", route: "Old Town → Airport Road", stops: ["Old Town", "Market Square", "Ring Road", "Airport Road"], seatCapacity: 28, occupiedSeats: 24, standing: 18, standingArea: 6, lastUpdated: null },
-  { id: "b9x", number: "9X", route: "Harbour → Stadium", stops: ["Harbour", "Fish Market", "Civic Centre", "Stadium"], seatCapacity: 32, occupiedSeats: 32, standing: 6, standingArea: null, lastUpdated: null },
-  { id: "b7c", number: "7C", route: "Lakeside → College Campus", stops: ["Lakeside", "Hospital Junction", "Library", "College Campus"], seatCapacity: 40, occupiedSeats: 22, standing: 4, standingArea: 7, lastUpdated: null },
+  { id: "b21g", number: "21G", route: "Broadway → Tambaram", stops: ["Broadway", "Central", "Guindy", "Tambaram"], type: "mtc", standingCapacity: 30, boarded: 120, alighted: 57, lastUpdated: null },
+  { id: "b570", number: "570", route: "CMBT → Kelambakkam", stops: ["CMBT", "Vadapalani", "Thiruvanmiyur", "Kelambakkam"], type: "deluxe", standingCapacity: 20, boarded: 64, alighted: 28, lastUpdated: null },
+  { id: "b121a", number: "121A", route: "CMBT → Manali", stops: ["CMBT", "Perambur", "Madhavaram", "Manali"], type: "mtc", standingCapacity: 30, boarded: 140, alighted: 59, lastUpdated: null },
+  { id: "b47d", number: "47D", route: "Anna Nagar → Besant Nagar", stops: ["Anna Nagar", "Egmore", "Mylapore", "Besant Nagar"], type: "deluxe", standingCapacity: 20, boarded: 30, alighted: 8, lastUpdated: null },
 ];
 
 interface Ctx {
   buses: Bus[];
   now: number;
   ready: boolean;
-  update: (id: string, u: BusUpdate) => void;
+  board: (id: string, n: number) => void;
+  alight: (id: string, n: number) => void;
+  setStandingCapacity: (id: string, v: number | null) => void;
   reset: () => void;
   crowd: (b: Bus) => CrowdResult;
 }
@@ -37,10 +38,7 @@ const BusCtx = createContext<Ctx | null>(null);
 
 function seeded(): Bus[] {
   const t = Date.now();
-  return SEED.map((b) => {
-    const m = SEED_OFFSETS[b.id];
-    return { ...b, lastUpdated: m == null ? null : t - m * 60000 };
-  });
+  return SEED.map((b) => ({ ...b, lastUpdated: t - (SEED_OFFSETS[b.id] ?? 0) * 60000 }));
 }
 
 export function BusProvider({ children }: { children: ReactNode }) {
@@ -49,37 +47,34 @@ export function BusProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(KEY);
-      setBuses(raw ? (JSON.parse(raw) as Bus[]) : seeded());
-    } catch { setBuses(seeded()); }
-    setNow(Date.now());
-    setReady(true);
+    try { const raw = localStorage.getItem(KEY); setBuses(raw ? (JSON.parse(raw) as Bus[]) : seeded()); } catch { setBuses(seeded()); }
+    setNow(Date.now()); setReady(true);
     const tick = setInterval(() => setNow(Date.now()), 15000);
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === KEY && e.newValue) setBuses(JSON.parse(e.newValue) as Bus[]);
-    };
+    const onStorage = (e: StorageEvent) => { if (e.key === KEY && e.newValue) setBuses(JSON.parse(e.newValue) as Bus[]); };
     window.addEventListener("storage", onStorage);
     return () => { clearInterval(tick); window.removeEventListener("storage", onStorage); };
   }, []);
 
-  const persist = (next: Bus[]) => {
-    setBuses(next);
-    try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  const patch = (id: string, fn: (b: Bus) => Partial<Bus>) => {
+    const t = Date.now();
+    setNow(t);
+    setBuses((prev) => {
+      const next = prev.map((b) => (b.id === id ? { ...b, ...fn(b), lastUpdated: t } : b));
+      try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
   };
 
   const value: Ctx = {
     buses, now, ready,
-    update: (id, u) => {
-      const t = Date.now();
-      setNow(t);
-      persist(buses.map((b) => (b.id === id ? { ...b, ...u, lastUpdated: t } : b)));
-    },
-    reset: () => { const s = seeded(); setNow(Date.now()); persist(s); },
-    crowd: (b) =>
-      ready
-        ? computeCrowd({ seatCapacity: b.seatCapacity ?? "", occupiedSeats: b.occupiedSeats ?? "", standing: b.standing ?? "", standingArea: b.standingArea ?? "" }, b.lastUpdated, now)
-        : computeCrowd({ seatCapacity: "", occupiedSeats: "", standing: "" }),
+    board: (id, n) => patch(id, (b) => ({ boarded: b.boarded + Math.max(0, n) })),
+    // Can't get down more people than are on board.
+    alight: (id, n) => patch(id, (b) => ({ alighted: Math.min(b.boarded, b.alighted + Math.max(0, n)) })),
+    setStandingCapacity: (id, v) => patch(id, () => ({ standingCapacity: v })),
+    reset: () => { const s = seeded(); setNow(Date.now()); setBuses(s); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ } },
+    crowd: (b) => ready
+      ? computeCrowd({ busType: b.type, boarded: b.boarded, alighted: b.alighted, standingCapacity: b.standingCapacity ?? "" }, b.lastUpdated, now)
+      : computeCrowd({ busType: b.type, boarded: "", alighted: "" }),
   };
   return <BusCtx.Provider value={value}>{children}</BusCtx.Provider>;
 }
@@ -90,21 +85,13 @@ export function useBuses() {
   return c;
 }
 
-export function timeAgo(ts: number | null, now: number) {
-  if (!ts || !now) return "No data";
-  const s = Math.max(0, Math.round((now - ts) / 1000));
-  if (s < 60) return "Just now";
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
-  return `${Math.round(m / 60)} h ago`;
+export function minutesAgo(ts: number | null, now: number): number | null {
+  if (!ts || !now) return null;
+  return Math.max(0, Math.round((now - ts) / 60000));
 }
 
-export function searchBuses(buses: Bus[], q: string, mode: "number" | "route") {
+export function searchBuses(buses: Bus[], q: string) {
   const s = q.trim().toLowerCase();
   if (!s) return buses;
-  return buses.filter((b) =>
-    mode === "number"
-      ? b.number.toLowerCase().includes(s)
-      : b.route.toLowerCase().includes(s) || b.stops.some((x) => x.toLowerCase().includes(s)),
-  );
+  return buses.filter((b) => b.number.toLowerCase().includes(s) || b.route.toLowerCase().includes(s) || b.stops.some((x) => x.toLowerCase().includes(s)));
 }

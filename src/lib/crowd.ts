@@ -1,39 +1,45 @@
 export type CrowdLevel = "LOW" | "MODERATE" | "HIGH" | "UNKNOWN";
+export type BusType = "deluxe" | "mtc";
+
+/** Seat capacity is fixed by bus type — conductors never enter it. */
+export const BUS_TYPES: Record<BusType, { seats: number }> = {
+  deluxe: { seats: 40 },
+  mtc: { seats: 59 },
+};
 
 /** Prototype thresholds — tune here; every page reads from this object. */
 export const THRESHOLDS = {
-  /** Data older than this is outdated → UNKNOWN. */
   staleAfterMs: 30 * 60 * 1000,
-  /** Standing density in persons per m² (used only when standing area is known). */
-  densityLowMax: 2,
-  densityModerateMax: 4,
-  /** Fallback estimate by standing head-count when standing area is unknown. */
+  /** % of the conductor's "people who can stand" estimate that is in use. */
+  standLowMaxPct: 40,
+  standModerateMaxPct: 70,
+  /** Fallback head-count estimate when standing room is unknown. */
   countLowMax: 10,
   countModerateMax: 25,
   /** Seat occupancy % above which seats alone push overall load to Moderate. */
   seatsModerateAbovePct: 70,
 };
-export const STALE_AFTER_MS = THRESHOLDS.staleAfterMs;
 
 export interface BusInput {
-  seatCapacity: unknown;
-  occupiedSeats: unknown;
-  standing: unknown;
-  standingArea?: unknown; // m², optional
+  busType: BusType;
+  boarded: unknown; // tickets issued (boardings)
+  alighted: unknown; // passengers got down
+  standingCapacity?: unknown; // approx. people who can stand, from conductor
 }
 
 export interface CrowdResult {
   valid: boolean;
   stale: boolean;
   error?: string;
+  seatCapacity: number;
+  occupiedSeats: number | null;
   availableSeats: number | null;
   seatOccupancyPct: number | null;
   standing: number | null;
   totalPassengers: number | null;
-  /** persons/m², only when standing area is known and valid */
-  density: number | null;
-  /** "density" = measured from area, "estimate" = head-count estimate */
-  standingBasis: "density" | "estimate" | null;
+  standingCapacity: number | null;
+  standingFillPct: number | null;
+  standingBasis: "capacity" | "estimate" | null;
   standingLevel: CrowdLevel;
   overallLevel: CrowdLevel;
 }
@@ -42,29 +48,23 @@ const blank = (v: unknown) => v === "" || v === null || v === undefined;
 const isInt = (n: number) => Number.isFinite(n) && Number.isInteger(n);
 
 export function validateInputs(i: BusInput): string | null {
-  if (blank(i.seatCapacity)) return "Enter the total seating capacity.";
-  if (blank(i.occupiedSeats)) return "Enter the occupied seats.";
-  if (blank(i.standing)) return "Enter the standing passenger count.";
-  const c = Number(i.seatCapacity), o = Number(i.occupiedSeats), s = Number(i.standing);
-  if (!isInt(c) || c <= 0) return "Seating capacity must be a whole number above 0.";
-  if (!isInt(o)) return "Occupied seats must be a whole number.";
-  if (o < 0) return "Occupied seats cannot be negative.";
-  if (o > c) return "Occupied seats cannot exceed seating capacity.";
-  if (!isInt(s)) return "Standing passengers must be a whole number.";
-  if (s < 0) return "Standing passengers cannot be negative.";
-  if (!blank(i.standingArea)) {
-    const a = Number(i.standingArea);
-    if (!Number.isFinite(a) || a <= 0) return "Standing area must be a number above 0, or left empty.";
+  if (!BUS_TYPES[i.busType]) return "Unknown bus type.";
+  if (blank(i.boarded) || blank(i.alighted)) return "Ticket data missing.";
+  const b = Number(i.boarded), a = Number(i.alighted);
+  if (!isInt(b) || b < 0 || !isInt(a) || a < 0) return "Ticket counts must be whole numbers, 0 or more.";
+  if (a > b) return "More passengers got down than boarded.";
+  if (!blank(i.standingCapacity)) {
+    const s = Number(i.standingCapacity);
+    if (!isInt(s) || s < 0) return "Standing room must be a whole number, 0 or more.";
   }
   return null;
 }
 
-export function classifyDensity(d: number): CrowdLevel {
-  if (d <= THRESHOLDS.densityLowMax) return "LOW";
-  if (d <= THRESHOLDS.densityModerateMax) return "MODERATE";
+export function classifyPct(p: number): CrowdLevel {
+  if (p <= THRESHOLDS.standLowMaxPct) return "LOW";
+  if (p <= THRESHOLDS.standModerateMaxPct) return "MODERATE";
   return "HIGH";
 }
-
 export function classifyStandingCount(n: number): CrowdLevel {
   if (n <= THRESHOLDS.countLowMax) return "LOW";
   if (n <= THRESHOLDS.countModerateMax) return "MODERATE";
@@ -74,30 +74,31 @@ export function classifyStandingCount(n: number): CrowdLevel {
 const RANK: Record<CrowdLevel, number> = { UNKNOWN: -1, LOW: 0, MODERATE: 1, HIGH: 2 };
 
 export function computeCrowd(i: BusInput, lastUpdated?: number | null, now: number = Date.now()): CrowdResult {
-  const empty: CrowdResult = { valid: false, stale: false, availableSeats: null, seatOccupancyPct: null, standing: null, totalPassengers: null, density: null, standingBasis: null, standingLevel: "UNKNOWN", overallLevel: "UNKNOWN" };
+  const seatCapacity = BUS_TYPES[i.busType]?.seats ?? 0;
+  const empty: CrowdResult = { valid: false, stale: false, seatCapacity, occupiedSeats: null, availableSeats: null, seatOccupancyPct: null, standing: null, totalPassengers: null, standingCapacity: null, standingFillPct: null, standingBasis: null, standingLevel: "UNKNOWN", overallLevel: "UNKNOWN" };
   const error = validateInputs(i);
   if (error) return { ...empty, error };
-  const c = Number(i.seatCapacity), o = Number(i.occupiedSeats), s = Number(i.standing);
-  const area = blank(i.standingArea) ? null : Number(i.standingArea);
-  const availableSeats = c - o;
-  const seatOccupancyPct = Math.round((o / c) * 1000) / 10;
-  const totalPassengers = o + s;
-  const density = area ? Math.round((s / area) * 100) / 100 : null;
-  const standingBasis = area ? "density" : "estimate";
-  const base = { valid: true, availableSeats, seatOccupancyPct, standing: s, totalPassengers, density, standingBasis } as const;
+  const onBoard = Number(i.boarded) - Number(i.alighted);
+  // Passengers take seats first; everyone beyond the seats stands.
+  const occupiedSeats = Math.min(onBoard, seatCapacity);
+  const standing = onBoard - occupiedSeats;
+  const standingCapacity = blank(i.standingCapacity) ? null : Number(i.standingCapacity);
+  const standingFillPct = standingCapacity == null ? null : standingCapacity === 0 ? (standing > 0 ? 100 : 0) : Math.round((standing / standingCapacity) * 100);
+  const seatOccupancyPct = Math.round((occupiedSeats / seatCapacity) * 1000) / 10;
+  const base = { valid: true, seatCapacity, occupiedSeats, availableSeats: seatCapacity - occupiedSeats, seatOccupancyPct, standing, totalPassengers: onBoard, standingCapacity, standingFillPct, standingBasis: standingCapacity == null ? "estimate" : "capacity" } as const;
   if (lastUpdated == null || now - lastUpdated > THRESHOLDS.staleAfterMs) {
     return { ...base, stale: true, error: "Data missing or outdated", standingLevel: "UNKNOWN", overallLevel: "UNKNOWN" };
   }
-  const standingLevel = density != null ? classifyDensity(density) : classifyStandingCount(s);
-  // Seats alone never make a bus "High": full seats with empty aisles is at most Moderate.
+  const standingLevel = standingFillPct != null ? classifyPct(standingFillPct) : classifyStandingCount(standing);
+  // Seats alone never make a bus "High".
   const seatLevel: CrowdLevel = seatOccupancyPct > THRESHOLDS.seatsModerateAbovePct ? "MODERATE" : "LOW";
   const overallLevel = RANK[standingLevel] >= RANK[seatLevel] ? standingLevel : seatLevel;
   return { ...base, stale: false, standingLevel, overallLevel };
 }
 
-export const LEVEL_META: Record<CrowdLevel, { label: string; hint: string; cls: string }> = {
-  LOW: { label: "Low", hint: "Comfortable", cls: "crowd-low" },
-  MODERATE: { label: "Moderate", hint: "Getting busy", cls: "crowd-moderate" },
-  HIGH: { label: "High", hint: "Very crowded", cls: "crowd-high" },
-  UNKNOWN: { label: "Unknown", hint: "No recent data", cls: "crowd-unknown" },
+export const LEVEL_META: Record<CrowdLevel, { cls: string }> = {
+  LOW: { cls: "crowd-low" },
+  MODERATE: { cls: "crowd-moderate" },
+  HIGH: { cls: "crowd-high" },
+  UNKNOWN: { cls: "crowd-unknown" },
 };
