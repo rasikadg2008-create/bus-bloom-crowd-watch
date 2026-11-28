@@ -37,7 +37,7 @@ function How() {
       <div className="mt-6 space-y-3 tnum text-sm sm:text-base">
         <p className="rounded-xl bg-secondary px-5 py-4">available seats = seating capacity − occupied seats</p>
         <p className="rounded-xl bg-secondary px-5 py-4">total passengers = occupied seats + standing passengers</p>
-        <p className="rounded-xl bg-secondary px-5 py-4">standing density = standing passengers ÷ standing area (m²)</p>
+        <p className="rounded-xl bg-secondary px-5 py-4">standing crowd = standing passengers ÷ conductor’s standing room estimate × 100</p>
       </div>
 
       <h2 className="mt-20 text-3xl font-bold">Standing crowd levels</h2>
@@ -45,9 +45,9 @@ function How() {
       <table className="mt-6 w-full text-left text-sm">
         <thead><tr className="border-b border-foreground"><th className="py-3 font-medium">Level</th><th className="py-3 font-medium">Area known (people / m²)</th><th className="py-3 font-medium">Area unknown (estimate)</th></tr></thead>
         <tbody className="divide-y divide-border tnum">
-          <tr><td className="py-4"><LevelPill level="LOW" /></td><td>up to {T.densityLowMax}</td><td>up to {T.countLowMax} standing</td></tr>
-          <tr><td className="py-4"><LevelPill level="MODERATE" /></td><td>up to {T.densityModerateMax}</td><td>up to {T.countModerateMax} standing</td></tr>
-          <tr><td className="py-4"><LevelPill level="HIGH" /></td><td>above {T.densityModerateMax}</td><td>above {T.countModerateMax} standing</td></tr>
+          <tr><td className="py-4"><LevelPill level="LOW" /></td><td>up to {T.standLowMaxPct}%</td><td>up to {T.countLowMax} standing</td></tr>
+          <tr><td className="py-4"><LevelPill level="MODERATE" /></td><td>up to {T.standModerateMaxPct}%</td><td>up to {T.countModerateMax} standing</td></tr>
+          <tr><td className="py-4"><LevelPill level="HIGH" /></td><td>above {T.standModerateMaxPct}%</td><td>above {T.countModerateMax} standing</td></tr>
           <tr><td className="py-4"><LevelPill level="UNKNOWN" /></td><td colSpan={2} className="font-sans">Missing, invalid or older than {T.staleAfterMs / 60000} min</td></tr>
         </tbody>
       </table>

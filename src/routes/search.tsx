@@ -1,21 +1,17 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
-import { Search } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowLeft, Search } from "lucide-react";
 import { BusRow } from "@/components/BusRow";
 import { useBuses, searchBuses } from "@/lib/bus-store";
-import { cn } from "@/lib/utils";
+import { useSettings } from "@/lib/settings";
 
-type Mode = "number" | "route";
 export const Route = createFileRoute("/search")({
-  validateSearch: (s: Record<string, unknown>): { q?: string; mode?: Mode } => ({
-    ...(typeof s["q"] === "string" && s["q"] ? { q: s["q"] } : {}),
-    ...(s["mode"] === "route" || s["mode"] === "number" ? { mode: s["mode"] } : {}),
-  }),
+  validateSearch: (s: Record<string, unknown>): { q?: string } => (typeof s["q"] === "string" && s["q"] ? { q: s["q"] } : {}),
   head: () => ({ meta: [
     { title: "Find a bus — CrowdFlow" },
-    { name: "description", content: "Search sample buses by number, route or stop and compare seats and standing crowd." },
+    { name: "description", content: "Search buses by destination, stop or number and compare seats and standing crowd." },
     { property: "og:title", content: "Find a bus — CrowdFlow" },
-    { property: "og:description", content: "Search buses by number, route or stop." },
+    { property: "og:description", content: "Search buses by destination or bus number." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
   ] }),
@@ -24,46 +20,20 @@ export const Route = createFileRoute("/search")({
 
 function SearchPage() {
   const { buses } = useBuses();
+  const { t } = useSettings();
   const sp = Route.useSearch();
-  const navigate = useNavigate({ from: "/search" });
-  const [mode, setMode] = useState<Mode>(sp.mode ?? "number");
   const [q, setQ] = useState(sp.q ?? "");
-  useEffect(() => { setQ(sp.q ?? ""); if (sp.mode) setMode(sp.mode); }, [sp.q, sp.mode]);
-  const active = sp.q?.trim() ?? "";
-  const results = active ? searchBuses(buses, active, sp.mode ?? "number") : buses;
-  const onSubmit = (e: FormEvent) => { e.preventDefault(); navigate({ search: q.trim() ? { q, mode } : {} }); };
-
+  const results = searchBuses(buses, q);
   return (
-    <div className="mx-auto max-w-6xl px-5 py-14 sm:py-20">
-      <p className="eyebrow text-primary">Find a bus</p>
-      <h1 className="mt-3 text-5xl font-bold sm:text-6xl">Where are you headed?</h1>
-      <form onSubmit={onSubmit} className="mt-10">
-        <div className="flex gap-6 border-b border-border">
-          {(["number", "route"] as const).map((m) => (
-            <button type="button" key={m} onClick={() => setMode(m)} className={cn("-mb-px border-b-2 pb-3 text-sm transition-colors", mode === m ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
-              {m === "number" ? "Bus number" : "Route or stop"}
-            </button>
-          ))}
-        </div>
-        <div className="mt-6 flex items-center gap-3 border-b-2 border-foreground pb-3">
-          <Search className="size-6 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" placeholder={mode === "number" ? "e.g. 21A" : "e.g. Airport Road"} className="min-w-0 flex-1 bg-transparent font-display text-2xl outline-none placeholder:text-muted-foreground/60 sm:text-3xl" />
-          <button className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-ink-foreground">Search</button>
-        </div>
-      </form>
-
-      <p className="mt-10 text-sm text-muted-foreground">
-        {active ? `${results.length} result${results.length === 1 ? "" : "s"} for “${active}”` : `All ${buses.length} sample buses`}
-      </p>
-      {results.length === 0 ? (
-        <div className="mt-6 border-t border-foreground py-16 text-center animate-fade-up">
-          <h2 className="text-3xl font-bold">Bus not found</h2>
-          <p className="mt-2 text-muted-foreground">No sample bus matches “{active}”. Check the number or try a stop name.</p>
-          <button className="mt-6 text-sm font-semibold text-primary" onClick={() => navigate({ search: {} })}>Show all buses</button>
-        </div>
-      ) : (
-        <div className="mt-4 border-t border-foreground">{results.map((b) => <BusRow key={b.id} bus={b} />)}</div>
-      )}
+    <div className="mx-auto max-w-3xl px-4 py-6">
+      <div className="flex items-center gap-2 rounded-full border border-border bg-card px-2 py-1.5 shadow-sm">
+        <Link to="/" aria-label="Back" className="grid size-10 place-items-center rounded-full hover:bg-secondary"><ArrowLeft className="size-5" /></Link>
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" placeholder={t("search.placeholder")} className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
+        <Search className="mr-2 size-5 text-muted-foreground" />
+      </div>
+      <p className="mt-6 text-sm text-muted-foreground">{q.trim() ? `${results.length} ${t("results")}` : t("allBuses")}</p>
+      <div className="mt-3 space-y-3">{results.map((b) => <BusRow key={b.id} bus={b} />)}</div>
+      {results.length === 0 && <p className="mt-10 text-center text-muted-foreground">{t("noResults")}</p>}
     </div>
   );
 }
