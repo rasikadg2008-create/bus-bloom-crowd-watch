@@ -40,14 +40,9 @@ function BusPage() {
           <p className="text-sm text-muted-foreground">{t("stat.updated")} {ago(bus.lastUpdated)}</p>
         </div>
       </div>
-      <section className={cn(LEVEL_META[c.overallLevel].cls, "mt-6 rounded-2xl bg-ink p-6 text-ink-foreground")}>
-        <p className="eyebrow text-ink-muted">{t("stat.overall")}</p>
-        <p className="mt-2 font-display text-5xl font-bold text-lvl">{t(`lvl.${c.overallLevel}`)}</p>
-        <LevelScale level={c.overallLevel} className="mt-4 max-w-xs" />
-        {unknown && <p className="mt-4 text-sm text-ink-muted">{t("unknownNote")}</p>}
-      </section>
-      <div className="mt-4"><StatBoxes c={c} big /></div>
-      <LocationMap className="mt-6" />
+     
+     ig /></div>
+      <LocationMap className="mt-6" /> <div className="mt-4"><StatBoxes c={c} b
       <p className="eyebrow mt-8 text-muted-foreground">{t("route")}</p>
       <ol className="mt-3 space-y-2">{bus.stops.map((s) => <li key={s} className="flex items-center gap-3"><span className="size-3 rounded-full border-2 border-primary" />{s}</li>)}</ol>
     </div>
