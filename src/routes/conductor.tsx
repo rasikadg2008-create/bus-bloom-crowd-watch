@@ -53,28 +53,64 @@ function Conductor() {
         ))}
       </div>
 
-      <form onSubmit={(e) => { e.preventDefault(); if (!valid) return; update(bus.id, { availableSeats: n, standingLevel: level }); toast.success(`Bus ${bus.number} updated`); }} className="mt-6 rounded-2xl border border-primary bg-card p-4">
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div>
-            <label htmlFor="seats" className="text-sm font-medium">{t("conductor.seatsLabel")}</label>
-            <p className="mt-0.5 text-xs text-muted-foreground">{t("of")} {c.seatCapacity} {t("seats")}</p>
-            <input id="seats" type="number" min={0} max={c.seatCapacity} inputMode="numeric" value={seats} onChange={(e) => setSeats(e.target.value)} className="tnum mt-2 h-12 w-28 rounded-xl border border-input bg-background px-3 text-2xl outline-none focus:border-primary" />
-            {!valid && <p className="mt-2 text-xs text-high">{t("conductor.seatsError", { n: c.seatCapacity })}</p>}
-          </div>
-          <div>
-            <p className="text-sm font-medium">{t("conductor.levelLabel")}</p>
-            <div className="mt-2 grid gap-2">
-              {LEVELS.map((l) => (
-                <button key={l} type="button" onClick={() => setLevel(l)} className={cn("flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-semibold transition-colors", level === l ? cn(LEVEL_META[l].cls, "border-lvl bg-lvl-soft text-lvl") : "border-border text-muted-foreground hover:border-lvl")}>
-                  {t(`lvl.${l}`)}
-                  <span className={cn("size-2.5 rounded-full", level === l ? "bg-lvl" : "bg-muted")} />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <button disabled={!valid} className="mt-5 h-12 w-full rounded-xl bg-primary font-semibold text-primary-foreground disabled:opacity-40">{t("conductor.send")}</button>
-      </form>
+     <form
+  onSubmit={(e) => {
+    e.preventDefault();
+    if (!valid) return;
+    update(id, {
+      availableSeats: Number(seats),
+      standingLevel: level,
+    });
+  }}
+  className="mt-6 rounded-2xl border border-border bg-card p-5 space-y-5"
+>
+  <div>
+    <label htmlFor="seats" className="text-sm font-medium">
+      {t("conductor.seats.label")}
+    </label>
+    <p className="mt-0.5 text-xs text-muted-foreground">
+      {t("conductor.seats.hint", { max: bus.seatCapacity })}
+    </p>
+    <input
+      id="seats"
+      type="number"
+      min={0}
+      max={bus.seatCapacity}
+      value={seats}
+      onChange={(e) => setSeats(e.target.value)}
+      className="mt-2 w-full rounded-xl border border-input bg-background px-4 py-3 text-lg font-bold"
+      required
+    />
+  </div>
+
+  <div>
+    <p className="text-sm font-medium">{t("conductor.level.label")}</p>
+    <div className="mt-2 grid grid-cols-3 gap-2">
+      {LEVELS.map((lvl) => (
+        <button
+          key={lvl}
+          type="button"
+          onClick={() => setLevel(lvl)}
+          className={`rounded-xl border px-3 py-3 text-center text-sm font-bold transition-all ${
+            level === lvl
+              ? "border-primary bg-primary/10 text-primary"
+              : "border-input bg-background text-muted-foreground"
+          }`}
+        >
+          {lvl}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <button
+    type="submit"
+    disabled={!valid}
+    className="w-full rounded-xl bg-primary py-3.5 text-sm font-bold text-primary-foreground disabled:opacity-50"
+  >
+    {t("conductor.submit")}
+  </button>
+</form>
 
       <p className="eyebrow mt-6 text-muted-foreground">{t("conductor.preview")}</p>
       <div className="mt-2"><StatBoxes c={c} /></div>
