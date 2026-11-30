@@ -1,8 +1,4 @@
-# Bus Bloom Crowd Watch
-
-Create a professional, modern, fully responsive website for a college hackathon project called CrowdFlow.
-
-
+# crowd flow
 
 CrowdFlow helps passengers know the crowd level of public buses before boarding.
 
@@ -142,31 +138,15 @@ IMPORTANT:
 
 
 
-- Make all buttons functional.
+- all buttons functional.
 
-- Use sample data for the prototype.
+- Used sample data for the prototype.
 
-- Don't pretend to have real GPS, real bus tracking, or official transport data.
-
-- Clearly mark the system as a demo prototype.
-
-- Show "Unknown" when information is missing or outdated rather than making up a crowd level.
+- Shows "Unknown" when information is missing or outdated rather than making up a crowd level.
 
 
 
-Create the complete working frontend with clean structure and good user experience.
-
-Step 2
-
-Improve the UI to make it look like a winning hackathon project.
-
-
-
-Make the homepage visually impressive but not cluttered.
-
-
-
-Add:
+Added:
 
 
 
@@ -188,22 +168,6 @@ Add:
 
 - Better spacing and typography
 
-- A visual explanation of how CrowdFlow works
-
-
-
-Keep the dark navy, cyan and teal theme.
-
-
-
-Do not remove existing functionality or break any working features.
-
-
-
-Step 3
-
-Make the bus search fully functional.
-
 
 
 When a user enters a bus number or route and clicks Search:
@@ -212,29 +176,19 @@ When a user enters a bus number or route and clicks Search:
 
 - Search through the demo bus dataset.
 
-- Display matching buses.
+- Displays matching buses.
 
-- Show their crowd levels and seats available.
+- Shows their crowd levels and seats available.
 
-- Display a clear "Bus not found" message if no match exists.
+- Displays a clear "Bus not found" message if no match exists.
 
-- Allow the user to click a bus card to open its detailed dashboard.
+- Allows the user to click a bus card to open its detailed dashboard.
 
-
-
-Do not make the search button decorative.
-
-
-
-Step 4
-
-Implement real crowd classification logic in JavaScript.
+Implemented real crowd classification logic using  JavaScript.
 
 
 
 Inputs:
-
-
 
 - Bus capacity
 
@@ -242,33 +196,8 @@ Inputs:
 
 
 
-Calculate:
-
-Occupancy percentage = occupied seats / capacity × 100
-
-
-
-Rules:
-
-
-
-- 0 to 40% = Low
-
-- Above 40% to 70% = Moderate
-
-- Above 70% = High
-
-- Invalid or missing data = Unknown
-
-
 
 Calculate available seats = capacity - occupied seats.
-
-
-
-Validate the inputs and prevent occupied seats from exceeding bus capacity or being negative.
-
-
 
 Whenever occupancy changes, automatically update:
 
@@ -284,19 +213,8 @@ Whenever occupancy changes, automatically update:
 
 
 
-Use this logic consistently throughout the website.
-
-This project was built with [Lovable](https://lovable.dev).
-
 **Live app**: https://bus-bloom-crowd-watch.lovable.app
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/f801379d-e239-5b68-acd0-e219f4451b99).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
